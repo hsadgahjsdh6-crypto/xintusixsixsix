@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>星途 —— 中国航天史太空穿梭</title>
+  <meta name="description" content="星途：中国航天发展史互动科普 3D 网页游戏 —— 操控宇航员穿越 1970 至 2024 年的中国航天里程碑。" />
+  <link rel="preload" as="image" href="textures/home-layers/space-background.png" fetchpriority="high" />
+  <link rel="preload" as="video" href="media/launch-transition-smooth.mp4" type="video/mp4" />
+  <link rel="stylesheet" href="css/style.css?v=gameplay-music-20260821" />
+  <link rel="stylesheet" href="css/home-cinematic.css?v=home-cinematic-20260821" />
+
+  <!--
+    经典脚本引入（适配 file:// 协议）：
+    双击 index.html 即可运行，无需本地服务器。
+    如需改回 ES Module 模式，请恢复 importmap 并将 .classic.js 换回原 .js 文件。
+  -->
+
+  <!--
+    data/exhibits.js 是 exhibits.json 的「file:// 回退镜像」：
+    浏览器直接双击打开 index.html（file:// 协议）时 fetch 本地 JSON 会被 CORS 拦截，
+    此经典脚本将同一份数据挂到 window 上供 GameData.js 回退使用。
+    通过本地服务器（http://）运行时则以 exhibits.json 为准。
+  -->
+  <script src="data/exhibits.js"></script>
+</head>
+<body>
+  <!-- ===================== 3D 画布容器 ===================== -->
+  <div id="app"></div>
+
+  <!-- ===================== 启动画面 ===================== -->
+  <div id="start-overlay" class="overlay">
+    <div class="home-scene" aria-hidden="true">
+      <div class="home-backdrop home-parallax" data-depth="0.03"></div>
+      <canvas id="home-star-canvas" class="home-star-canvas"></canvas>
+
+      <div class="home-layer home-layer--earth home-depth--cosmic home-parallax" data-depth="0.07">
+        <img src="textures/home-layers/earth.png" alt="" draggable="false" />
+      </div>
+      <div class="home-layer home-layer--tiangong home-depth--far home-parallax" data-depth="0.1">
+        <img src="textures/home-layers/tiangong.png" alt="" draggable="false" />
+      </div>
+      <div class="home-layer home-layer--shenzhou home-depth--mid home-parallax" data-depth="0.34">
+        <img src="textures/home-layers/shenzhou-alpha-v3.png" alt="" draggable="false" />
+      </div>
+      <div class="home-layer home-layer--dongfanghong home-depth--mid home-parallax" data-depth="0.27">
+        <img src="textures/home-layers/dongfanghong-1.png" alt="" draggable="false" />
+      </div>
+      <div class="home-layer home-layer--change home-depth--far home-parallax" data-depth="0.13">
+        <img src="textures/home-layers/change-4-v2.png" alt="" draggable="false" />
+      </div>
+      <div class="home-layer home-layer--astronaut home-depth--near home-parallax" data-depth="0.86">
+        <img src="textures/home-layers/astronaut.png" alt="" draggable="false" />
+      </div>
+
+      <div class="home-atmosphere"></div>
+      <div class="home-scanline"></div>
+    </div>
+
+    <div class="home-frame" aria-hidden="true">
+      <span class="home-corner home-corner--tl"></span>
+      <span class="home-corner home-corner--tr"></span>
+      <span class="home-corner home-corner--bl"></span>
+      <span class="home-corner home-corner--br"></span>
+      <span class="home-frame-tick home-frame-tick--left"></span>
+    </div>
+
+    <main class="start-content home-copy" aria-labelledby="home-title">
+      <div class="home-kicker" aria-hidden="true">
+        <span>CN·SPACE / 01</span>
+        <i></i>
+        <span>INTERACTIVE ARCHIVE</span>
+      </div>
+      <div class="home-title-shell">
+        <span class="home-title-bracket home-title-bracket--left" aria-hidden="true"></span>
+        <h1 class="start-title home-title-graphic" id="home-title">
+          <img
+            src="textures/home-layers/title-interstellar-exploration-transparent.png"
+            alt="星际探索"
+            draggable="false"
+          />
+        </h1>
+        <span class="home-title-index" aria-hidden="true">01</span>
+        <span class="home-title-bracket home-title-bracket--right" aria-hidden="true"></span>
+      </div>
+      <div class="home-title-meta" aria-hidden="true">
+        <span>XING TU</span>
+        <b></b>
+        <span>航天时序档案</span>
+      </div>
+      <p class="start-subtitle">中国航天史太空穿梭</p>
+      <div class="home-date-row" aria-label="时间范围 1970 至 2024">
+        <span class="home-date-line home-date-line--left" aria-hidden="true"></span>
+        <time datetime="1970/2024">1970—2024</time>
+        <span class="home-date-line home-date-line--right" aria-hidden="true"></span>
+      </div>
+      <button class="start-btn" id="start-btn" type="button" aria-label="开始航行，进入中国航天史互动游戏">开始航行</button>
+      <p class="start-hint">点击进入 · ESC 暂停</p>
+    </main>
+
+    <div id="home-motion-status" class="home-motion-status" role="status" aria-live="polite"></div>
+  </div>
+
+  <!-- ===================== 点击开始后的启航过场 ===================== -->
+  <div id="launch-cinematic" class="launch-cinematic hidden" aria-hidden="true">
+    <video
+      id="launch-video"
+      class="launch-cinematic__video"
+      preload="auto"
+      playsinline
+      aria-label="启航过场动画"
+    >
+      <source src="media/launch-transition-smooth.mp4" type="video/mp4; codecs=avc1.42C01F, mp4a.40.2" />
+    </video>
+    <div class="launch-cinematic__vignette" aria-hidden="true"></div>
+    <div class="launch-cinematic__status" aria-hidden="true">
+      <span>MISSION TRANSFER</span>
+      <i></i>
+      <span>启航序列</span>
+    </div>
+    <div class="launch-cinematic__skip" aria-hidden="true">
+      <span class="launch-cinematic__skip-line"></span>
+      <kbd>TAB</kbd>
+      <span>跳过</span>
+      <span class="launch-cinematic__skip-line"></span>
+    </div>
+    <div class="launch-cinematic__blackout" aria-hidden="true"></div>
+  </div>
+
+  <!-- ===================== 暂停画面 ===================== -->
+  <div id="pause-overlay" class="overlay hidden" aria-hidden="true">
+    <div class="pause-dialog" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+      <span class="pause-corner pause-corner--tl" aria-hidden="true"></span>
+      <span class="pause-corner pause-corner--tr" aria-hidden="true"></span>
+      <span class="pause-corner pause-corner--br" aria-hidden="true"></span>
+      <span class="pause-corner pause-corner--bl" aria-hidden="true"></span>
+
+      <div class="pause-eyebrow"><i></i><span>FLIGHT CONTROL</span><b>PAUSED</b></div>
+      <h2 class="pause-title" id="pause-title">航行暂停</h2>
+      <p class="pause-subtitle">当前航行状态已保存</p>
+
+      <div class="pause-actions">
+        <button class="pause-action pause-action--primary" id="resume-btn" type="button">
+          <span class="pause-action__index">01</span>
+          <span class="pause-action__copy"><b>继续航行</b><small>RESUME MISSION</small></span>
+          <span class="pause-action__arrow" aria-hidden="true"></span>
+        </button>
+        <button class="pause-action pause-action--home" id="return-home-btn" type="button">
+          <span class="pause-action__index">02</span>
+          <span class="pause-action__copy"><b>返回首页</b><small>RETURN TO HOME</small></span>
+          <span class="pause-action__arrow" aria-hidden="true"></span>
+        </button>
+      </div>
+
+      <section class="pause-audio" aria-labelledby="pause-audio-title">
+        <div class="pause-audio__head">
+          <span id="pause-audio-title"><i></i>航行音乐</span>
+          <small>GAMEPLAY AUDIO</small>
+        </div>
+        <div class="pause-audio__controls">
+          <button id="music-toggle" class="music-toggle" type="button" role="switch" aria-checked="true">
+            <span class="music-toggle__track" aria-hidden="true"><i></i></span>
+            <span id="music-toggle-label">音乐开启</span>
+          </button>
+          <label class="music-volume" for="music-volume">
+            <span>音量</span>
+            <input id="music-volume" type="range" min="0" max="100" step="1" value="42" />
+            <output id="music-volume-value" for="music-volume">42%</output>
+          </label>
+        </div>
+      </section>
+
+      <div class="pause-controls">
+        <span><kbd>WASD</kbd> 移动</span>
+        <span><kbd>SPACE / SHIFT</kbd> 升降</span>
+        <span><kbd>E</kbd> 加速</span>
+        <span><kbd>V</kbd> 视角</span>
+      </div>
+      <div class="pause-foot"><span></span><small>选择“返回首页”才会退出当前航行</small></div>
+    </div>
+  </div>
+
+  <!-- ===================== HUD 界面 ===================== -->
+  <div id="hud" class="hidden">
+    <!-- 屏幕中央准星 -->
+    <div id="crosshair">
+      <span class="crosshair-dot"></span>
+    </div>
+
+    <!-- 十套航天器专属靠近 UI：轨道结构、玻璃信息舱与实时交互信息 -->
+    <div id="interact-prompt" class="hidden" data-variant="v01" data-ready="false" role="status" aria-live="polite" aria-hidden="true">
+      <div class="proximity-stage">
+        <div class="proximity-orbit-field" aria-hidden="true">
+          <span class="proximity-orbit proximity-orbit--a"></span>
+          <span class="proximity-orbit proximity-orbit--b"></span>
+          <span class="proximity-orbit-node proximity-orbit-node--a"></span>
+          <span class="proximity-orbit-node proximity-orbit-node--b"></span>
+          <span class="proximity-orbit-node proximity-orbit-node--c"></span>
+        </div>
+
+        <div class="proximity-target" aria-hidden="true">
+          <span class="target-corner target-corner--tl"></span>
+          <span class="target-corner target-corner--tr"></span>
+          <span class="target-corner target-corner--br"></span>
+          <span class="target-corner target-corner--bl"></span>
+          <span class="target-core"></span>
+        </div>
+
+        <span class="proximity-leader" aria-hidden="true"><i></i></span>
+
+        <div class="proximity-card">
+          <div class="proximity-card__topline">
+            <span id="prompt-index" class="proximity-index">01</span>
+            <span class="proximity-status"><i></i>目标已识别</span>
+          </div>
+          <div id="prompt-name" class="proximity-name">东方红一号</div>
+          <div class="proximity-meta">
+            <span id="prompt-era">1970</span>
+            <span class="proximity-meta__divider"></span>
+            <span id="prompt-tag">人造卫星</span>
+          </div>
+        </div>
+
+        <div class="proximity-distance">
+          <span>距离</span>
+          <strong id="prompt-distance">--.- m</strong>
+        </div>
+
+        <div class="proximity-action">
+          <kbd id="prompt-action-key">F</kbd>
+          <span id="prompt-action-label">继续靠近</span>
+          <span id="prompt-action-en" class="proximity-action__en">APPROACH TARGET</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 时间线终点：未来航标专属靠近 UI -->
+    <div id="future-beacon-prompt" class="future-beacon-prompt hidden" data-ready="false" role="status" aria-live="polite" aria-hidden="true">
+      <div class="future-beacon-lock" aria-hidden="true">
+        <span class="future-beacon-lock__ring future-beacon-lock__ring--outer"></span>
+        <span class="future-beacon-lock__ring future-beacon-lock__ring--inner"></span>
+        <span class="future-beacon-lock__axis future-beacon-lock__axis--x"></span>
+        <span class="future-beacon-lock__axis future-beacon-lock__axis--y"></span>
+      </div>
+
+      <div class="future-beacon-card">
+        <div class="future-beacon-card__eyebrow"><i></i><span>FINAL COORDINATE</span><b>END / 10</b></div>
+        <h2>未来航标</h2>
+        <div class="future-beacon-card__status"><span></span><strong id="future-beacon-status">航标信号已捕获</strong></div>
+        <div class="future-beacon-card__distance"><small>目标距离</small><b id="future-beacon-distance">--.- m</b></div>
+        <div class="future-beacon-card__sync" aria-hidden="true">
+          <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+        </div>
+      </div>
+
+      <div class="future-beacon-action">
+        <kbd>F</kbd>
+        <span id="future-beacon-action-label">继续靠近</span>
+        <small id="future-beacon-action-en">APPROACH BEACON</small>
+      </div>
+    </div>
+
+    <!-- 左上角：当前年代指示器 -->
+    <div id="era-indicator">
+      <div class="era-label"><i></i><span>当前航段</span><small>FLIGHT SEGMENT</small></div>
+      <div class="era-value" id="era-value">起点 · 等待启航</div>
+      <div class="era-status"><span></span>航线同步中</div>
+    </div>
+
+    <!-- 左下角：操作提示面板 -->
+    <div id="controls-hint">
+      <div class="controls-head"><i></i><span>航行控制</span><small>FLIGHT CONTROL</small></div>
+      <div class="controls-grid">
+        <span><kbd>WASD</kbd> 移动</span>
+        <span><kbd>SPACE</kbd><kbd>SHIFT</kbd> 升降</span>
+        <span><kbd>E</kbd> 加速</span>
+        <span><kbd>V</kbd> 视角</span>
+        <span><kbd>F</kbd> 档案</span>
+        <span><kbd>ESC</kbd> 暂停</span>
+      </div>
+    </div>
+
+    <!-- 右下角：时间线垂直进度条 -->
+    <div id="timeline-bar">
+      <div class="timeline-heading"><span>任务时间线</span><small>01—10</small></div>
+      <div class="timeline-body">
+        <div class="timeline-track">
+          <div class="timeline-fill" id="timeline-fill"></div>
+          <div class="timeline-dot" id="timeline-dot"></div>
+        </div>
+        <div class="timeline-nodes" id="timeline-nodes"><!-- JS 动态生成 --></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== 穿越航标与任务完成 ===================== -->
+  <div id="beacon-transit" class="beacon-transit hidden" aria-hidden="true">
+    <span class="beacon-transit__ring beacon-transit__ring--a"></span>
+    <span class="beacon-transit__ring beacon-transit__ring--b"></span>
+    <span class="beacon-transit__ring beacon-transit__ring--c"></span>
+    <span class="beacon-transit__core"></span>
+  </div>
+
+  <div id="mission-complete-overlay" class="mission-complete hidden" aria-hidden="true">
+    <div class="mission-complete__frame" role="dialog" aria-modal="true" aria-labelledby="mission-complete-title">
+      <span class="mission-complete__corner mission-complete__corner--tl" aria-hidden="true"></span>
+      <span class="mission-complete__corner mission-complete__corner--tr" aria-hidden="true"></span>
+      <span class="mission-complete__corner mission-complete__corner--br" aria-hidden="true"></span>
+      <span class="mission-complete__corner mission-complete__corner--bl" aria-hidden="true"></span>
+      <div class="mission-complete__eyebrow"><i></i><span>MISSION COMPLETE</span><b>1970—2024</b></div>
+      <div class="mission-complete__index" aria-hidden="true">10 / 10</div>
+      <h2 id="mission-complete-title">星途已抵达</h2>
+      <p>你已穿越中国航天发展的十个重要坐标，抵达面向未来的航标。</p>
+      <div class="mission-complete__rule"><span></span><i></i><span></span></div>
+      <button id="mission-home-btn" class="mission-complete__action" type="button">
+        <span>返回首页</span><small>RETURN TO HOME</small><i aria-hidden="true"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- ===================== 虫洞调节面板 ===================== -->
+  <div id="wormhole-editor" class="wormhole-editor hidden">
+    <div class="wormhole-editor-header">
+      <span class="wormhole-editor-title">虫洞调节</span>
+      <button class="wormhole-editor-close" id="wormhole-close-btn" title="关闭">✕</button>
+    </div>
+    <div class="wormhole-editor-body">
+      <div class="wormhole-section">
+        <div class="wormhole-section-title">位置</div>
+        <div class="wormhole-row"><label>X</label><input type="range" id="wh-pos-x" min="-1000" max="1000" step="10" value="0"><span class="wormhole-val" id="wh-pos-x-val">0</span></div>
+        <div class="wormhole-row"><label>Y</label><input type="range" id="wh-pos-y" min="-1000" max="1000" step="10" value="0"><span class="wormhole-val" id="wh-pos-y-val">0</span></div>
+        <div class="wormhole-row"><label>Z</label><input type="range" id="wh-pos-z" min="-1500" max="0" step="10" value="-420"><span class="wormhole-val" id="wh-pos-z-val">-420</span></div>
+      </div>
+      <div class="wormhole-section">
+        <div class="wormhole-section-title">旋转（度）</div>
+        <div class="wormhole-row"><label>X</label><input type="range" id="wh-rot-x" min="-180" max="180" step="1" value="90"><span class="wormhole-val" id="wh-rot-x-val">90</span></div>
+        <div class="wormhole-row"><label>Y</label><input type="range" id="wh-rot-y" min="-180" max="180" step="1" value="0"><span class="wormhole-val" id="wh-rot-y-val">0</span></div>
+        <div class="wormhole-row"><label>Z</label><input type="range" id="wh-rot-z" min="-180" max="180" step="1" value="0"><span class="wormhole-val" id="wh-rot-z-val">0</span></div>
+      </div>
+      <div class="wormhole-section">
+        <div class="wormhole-section-title">缩放</div>
+        <div class="wormhole-row"><label>统</label><input type="range" id="wh-scale" min="0.1" max="5" step="0.05" value="1"><span class="wormhole-val" id="wh-scale-val">1.00</span></div>
+        <div class="wormhole-row"><label>X</label><input type="range" id="wh-scale-x" min="0.1" max="5" step="0.05" value="1"><span class="wormhole-val" id="wh-scale-x-val">1.00</span></div>
+        <div class="wormhole-row"><label>Y</label><input type="range" id="wh-scale-y" min="0.1" max="5" step="0.05" value="1"><span class="wormhole-val" id="wh-scale-y-val">1.00</span></div>
+        <div class="wormhole-row"><label>Z</label><input type="range" id="wh-scale-z" min="0.1" max="5" step="0.05" value="1"><span class="wormhole-val" id="wh-scale-z-val">1.00</span></div>
+      </div>
+      <div class="wormhole-section">
+        <div class="wormhole-section-title">飞行边界</div>
+        <div class="wormhole-row"><label>径</label><input type="range" id="wh-radius" min="10" max="200" step="1" value="48"><span class="wormhole-val" id="wh-radius-val">48</span></div>
+      </div>
+      <button class="wormhole-reset-btn" id="wh-reset-btn">重置默认</button>
+    </div>
+  </div>
+
+  <!-- ===================== 代表物详情面板 ===================== -->
+  <div id="info-panel" class="panel-mask hidden" aria-hidden="true">
+    <div class="info-card" data-variant="v01" role="dialog" aria-modal="true" aria-labelledby="info-name">
+      <span class="info-frame-corner info-frame-corner--tl" aria-hidden="true"></span>
+      <span class="info-frame-corner info-frame-corner--tr" aria-hidden="true"></span>
+      <span class="info-frame-corner info-frame-corner--br" aria-hidden="true"></span>
+      <span class="info-frame-corner info-frame-corner--bl" aria-hidden="true"></span>
+
+      <button class="info-close" id="info-close-btn" type="button" title="关闭详情页">
+        <span class="info-close__icon" aria-hidden="true"></span>
+        <span>关闭</span>
+      </button>
+
+      <section class="info-copy">
+        <div class="info-eyebrow">
+          <span class="info-eyebrow__bar"></span>
+          <span>航天档案</span>
+          <span class="info-eyebrow__en">SPACE ARCHIVE</span>
+        </div>
+
+        <div class="info-header">
+          <div class="info-index-wrap">
+            <span id="info-index" class="info-index">01</span>
+            <span class="info-index-total">/ 10</span>
+          </div>
+          <h2 class="info-name" id="info-name" data-outline="代表物名称">代表物名称</h2>
+          <div class="info-meta">
+            <span class="info-era" id="info-era">年代</span>
+            <span class="info-meta__line"></span>
+            <span class="info-tag" id="info-tag">标签</span>
+          </div>
+        </div>
+
+        <div class="info-body">
+          <section class="info-section info-section--intro">
+            <div class="info-section__heading">
+              <span>任务简介</span>
+              <small>MISSION PROFILE</small>
+            </div>
+            <p class="info-desc" id="info-desc">描述内容</p>
+          </section>
+          <section class="info-section info-significance">
+            <div class="info-section__heading">
+              <span>历史意义</span>
+              <small>HISTORICAL SIGNIFICANCE</small>
+            </div>
+            <p id="info-significance">意义内容</p>
+          </section>
+        </div>
+
+        <div class="info-footer">
+          <span class="info-footer__line"></span>
+          <span class="info-esc-hint"><kbd>ESC</kbd> 返回航行</span>
+        </div>
+      </section>
+
+      <section class="info-visual" aria-label="飞行器模型查看区域">
+        <div class="info-orbit-field" aria-hidden="true">
+          <span class="info-orbit info-orbit--outer"></span>
+          <span class="info-orbit info-orbit--inner"></span>
+          <span class="info-orbit-node info-orbit-node--a"></span>
+          <span class="info-orbit-node info-orbit-node--b"></span>
+        </div>
+
+        <!-- 后续 3D 模型实现者只需把 canvas / renderer 挂载到此容器。 -->
+        <div id="info-model-mount" class="info-model-mount" data-exhibit-id="" aria-label="3D 模型预留挂载区域">
+          <div class="info-model-placeholder" aria-hidden="true">
+            <span class="info-model-placeholder__reticle"></span>
+            <span class="info-model-placeholder__label">3D MODEL SLOT</span>
+          </div>
+        </div>
+
+        <div class="info-model-caption">
+          <span id="info-model-code">OBJECT 01</span>
+          <span class="info-model-caption__line"></span>
+          <span>INTERACTIVE VIEW</span>
+        </div>
+
+        <div class="info-model-controls" aria-hidden="true">
+          <span class="info-control-item"><i class="info-mouse-icon"></i>拖拽旋转</span>
+          <span class="info-control-separator"></span>
+          <span class="info-control-item"><i class="info-wheel-icon"></i>滚轮缩放</span>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- ===================== 游戏内编辑面板（浮动侧边栏） ===================== -->
+  <div id="editor-panel" class="editor-float hidden">
+    <!-- 右侧浮动属性面板 -->
+    <div class="editor-sidebar">
+      <div class="editor-sidebar-header">
+        <span class="editor-sidebar-title">属性</span>
+        <button class="editor-sidebar-close" id="editor-close-btn" title="关闭编辑器 (Tab)">✕</button>
+      </div>
+
+      <!-- 工具栏 -->
+      <div class="editor-toolbar-compact">
+        <button class="tool-btn" id="editor-save" title="保存修改">💾</button>
+        <button class="tool-btn" id="editor-add" title="新增代表物">＋</button>
+        <button class="tool-btn tool-btn-danger" id="editor-delete" title="删除代表物">🗑</button>
+        <button class="tool-btn" id="editor-reload" title="重新加载">↻</button>
+        <button class="tool-btn tool-btn-primary" id="editor-export" title="导出 JSON">↓</button>
+        <span class="toolbar-separator"></span>
+        <button class="tool-btn transform-btn transform-btn-wide active" data-mode="translate" title="移动 (W)">移动</button>
+        <button class="tool-btn transform-btn transform-btn-wide" data-mode="rotate" title="旋转 (E)">旋转</button>
+      </div>
+
+      <!-- 选中信息 -->
+      <div class="editor-selection-info" id="editor-selection-info">
+        <span class="selection-hint">点击场景中的代表物进行选择</span>
+      </div>
+
+      <!-- 属性表单（可滚动） -->
+      <div class="editor-props" id="editor-props">
+        <div class="props-section">
+          <div class="props-section-title">基本信息</div>
+          <div class="prop-row">
+            <label>名称</label>
+            <input type="text" id="f-name" />
+          </div>
+          <div class="prop-row prop-row-2col">
+            <div>
+              <label>标签</label>
+              <input type="text" id="f-tag" />
+            </div>
+            <div>
+              <label>年代</label>
+              <input type="text" id="f-era" />
+            </div>
+          </div>
+        </div>
+
+        <div class="props-section">
+          <div class="props-section-title">变换 <span class="props-hint">拖拽Gizmo或输入数值</span></div>
+          <div class="prop-row">
+            <label>位置</label>
+            <div class="prop-xyz">
+              <div class="xyz-input"><span class="xyz-label x">X</span><input type="number" step="0.5" id="f-pos-x" /></div>
+              <div class="xyz-input"><span class="xyz-label y">Y</span><input type="number" step="0.5" id="f-pos-y" /></div>
+              <div class="xyz-input"><span class="xyz-label z">Z</span><input type="number" step="0.5" id="f-pos-z" /></div>
+            </div>
+          </div>
+          <div class="prop-row">
+            <label>旋转 (°)</label>
+            <div class="prop-xyz">
+              <div class="xyz-input"><span class="xyz-label x">X</span><input type="number" step="5" id="f-rot-x" /></div>
+              <div class="xyz-input"><span class="xyz-label y">Y</span><input type="number" step="5" id="f-rot-y" /></div>
+              <div class="xyz-input"><span class="xyz-label z">Z</span><input type="number" step="5" id="f-rot-z" /></div>
+            </div>
+          </div>
+          <div class="prop-row">
+            <label>缩放</label>
+            <div class="prop-xyz">
+              <div class="xyz-input"><span class="xyz-label x">X</span><input type="number" step="0.1" min="0.01" id="f-scl-x" /></div>
+              <div class="xyz-input"><span class="xyz-label y">Y</span><input type="number" step="0.1" min="0.01" id="f-scl-y" /></div>
+              <div class="xyz-input"><span class="xyz-label z">Z</span><input type="number" step="0.1" min="0.01" id="f-scl-z" /></div>
+            </div>
+          </div>
+          <div class="prop-row">
+            <label>统一缩放</label>
+            <input type="range" id="f-scale" min="0.1" max="5" step="0.05" />
+            <span class="prop-range-value" id="f-scale-val">1.0</span>
+          </div>
+        </div>
+
+        <div class="props-section">
+          <div class="props-section-title">交互与外观</div>
+          <div class="prop-row">
+            <label>交互距离</label>
+            <input type="number" step="0.5" min="1" id="f-distance" />
+          </div>
+          <div class="prop-row prop-row-2col">
+            <div>
+              <label>发光颜色</label>
+              <input type="color" id="f-glow" />
+            </div>
+            <div>
+              <label>模型路径</label>
+              <input type="text" id="f-model" placeholder="models/xxx.glb" />
+            </div>
+          </div>
+          <div class="prop-row">
+            <label>替换模型</label>
+            <button class="tool-btn model-replace-btn" id="btn-replace-model">选择 GLB 文件</button>
+            <input type="file" id="file-model-input" accept=".glb" style="display:none" />
+          </div>
+          <div class="prop-row model-progress-row hidden" id="model-progress-row">
+            <div class="model-progress-bar"><div class="model-progress-fill" id="model-progress-fill"></div></div>
+            <span class="model-progress-text" id="model-progress-text">准备中…</span>
+          </div>
+        </div>
+
+        <div class="props-section">
+          <div class="props-section-title">描述与意义</div>
+          <div class="prop-row">
+            <label>描述</label>
+            <textarea id="f-desc" rows="3"></textarea>
+          </div>
+          <div class="prop-row">
+            <label>历史意义</label>
+            <textarea id="f-significance" rows="4"></textarea>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="editor-footer">
+        <span id="editor-dirty" class="dirty-mark hidden">● 未保存</span>
+        <span class="editor-hint">Tab 关闭 · 点击场景选中</span>
+      </div>
+    </div>
+
+    <!-- 底部代表物列表条 -->
+    <div class="editor-bottom-bar">
+      <div class="bottom-bar-list" id="editor-list"><!-- JS 动态生成 --></div>
+    </div>
+  </div>
+
+  <!-- ===================== 底部提示条（编辑器保存等反馈） ===================== -->
+  <div id="toast" class="hidden"></div>
+
+  <!-- ===================== 经典脚本（按依赖顺序加载） ===================== -->
+  <!-- 首页 2.5D 分层动效与启航过场 -->
+  <script src="vendor/gsap.min.js"></script>
+  <script src="js/HomeIntro.classic.js?v=home-depth-20260821"></script>
+  <script src="js/LaunchCinematic.classic.js?v=launch-20260821"></script>
+
+  <!-- 1. Three.js 核心（UMD 版本，设置 window.THREE） -->
+  <script src="vendor/three-umd.js"></script>
+
+  <!-- 2. Vendor addons（经典脚本版本，挂载到 THREE 命名空间） -->
+  <script src="vendor/addons/utils/BufferGeometryUtils.classic.js"></script>
+  <script src="vendor/addons/loaders/GLTFLoader.classic.js"></script>
+  <script src="vendor/addons/renderers/CSS2DRenderer.classic.js"></script>
+  <script src="vendor/addons/controls/PointerLockControls.classic.js"></script>
+  <script src="vendor/addons/controls/TransformControls.classic.js"></script>
+
+  <!-- 3. 游戏模块（按依赖顺序，挂载到 XINGTU 命名空间） -->
+  <script>window.XINGTU = {};</script>
+  <script src="js/GameData.classic.js"></script>
+  <script src="js/SpaceEnvironment.classic.js"></script>
+  <script src="js/FutureBeacon.classic.js?v=future-beacon-20260821"></script>
+  <script src="js/GameplayMusic.classic.js?v=gameplay-music-20260821"></script>
+  <script src="js/TimelineFluid.classic.js"></script>
+
+  <!-- 宇航员 GLB 模型（base64 分片嵌入，file:// 协议兼容） -->
+  <script src="models/astronaut_part0.js"></script>
+  <script src="models/astronaut_part1.js"></script>
+  <script src="models/astronaut_part2.js"></script>
+  <script src="models/astronaut_part3.js"></script>
+  <script src="models/astronaut_part4.js"></script>
+  <script src="models/astronaut_part5.js"></script>
+  <script src="models/astronaut_part6.js"></script>
+
+  <!-- 东方红一号 GLB 模型改为 HTTP 直接加载（models/dongfanghong1.glb） -->
+
+  <script src="js/AstronautController.classic.js"></script>
+  <script src="js/CameraController.classic.js"></script>
+  <script src="js/ExhibitManager.classic.js"></script>
+  <script src="js/InteractionSystem.classic.js"></script>
+  <script src="js/HUD.classic.js?v=future-beacon-20260821"></script>
+  <script src="js/InfoPanel.classic.js"></script>
+  <script src="js/EditorPanel.classic.js"></script>
+  <script src="js/WormholeEditor.classic.js"></script>
+
+  <!-- 4. 入口（最后加载，使用以上所有模块） -->
+  <script src="js/main.classic.js?v=gameplay-music-20260821"></script>
+
+  <!--
+    加载诊断（经典内联脚本）：
+    若 4.5 秒后主模块仍未就绪，说明脚本没跑起来，
+    此时把启动按钮换成故障说明，避免「点了没反应」。
+  -->
+  <script>
+    (function () {
+      var checked = false;
+      function diagnose() {
+        if (checked) return;
+        checked = true;
+        if (window.__XINGTU_READY__ || window.__XINGTU_FAIL__) return;
+        var btn = document.getElementById('start-btn');
+        var hint = document.querySelector('.start-hint');
+        if (btn) {
+          btn.textContent = '脚 本 未 加 载';
+          btn.style.borderColor = 'rgba(255, 90, 110, 0.7)';
+          btn.style.color = '#ff8b9a';
+          btn.style.cursor = 'not-allowed';
+        }
+        if (hint) {
+          hint.innerHTML =
+            '游戏脚本未能启动。请按 F12 打开控制台查看红色报错信息。<br />' +
+            '常见原因：浏览器版本过低或不支持所需 API。<br />' +
+            '也可尝试双击 <b>启动游戏.bat</b> 通过本地服务器运行。';
+          hint.style.color = '#f0a0a8';
+          hint.style.lineHeight = '2';
+        }
+      }
+      if (document.readyState === 'complete') {
+        setTimeout(diagnose, 4500);
+      } else {
+        window.addEventListener('load', function () {
+          setTimeout(diagnose, 4500);
+        });
+      }
+    })();
+  </script>
+</body>
+</html>
